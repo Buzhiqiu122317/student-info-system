@@ -34,6 +34,19 @@ DB_CONFIG = {
 #     "charset": "utf8mb4",
 # }
 
+# ============================================================
+# 账号与角色（简单登录 + 角色权限控制）
+# 角色：admin=管理员（可增删改），guest=访客（只能查询/统计）
+# ============================================================
+USERS = {
+    "admin": {"password": "admin123", "role": "管理员"},
+    "guest": {"password": "guest123", "role": "访客"},
+}
+
+# 管理员可访问的功能（增删改），访客只能看这些之外的查询/统计
+ADMIN_ONLY_MENU = ["➕ 录入学生", "✏️ 修改学生", "🗑️ 删除学生"]
+
+
 # 页面基础配置
 st.set_page_config(page_title="学生信息管理系统", page_icon="📚", layout="wide")
 
@@ -90,13 +103,51 @@ def load_options():
 
 
 # ============================================================
-# 侧边栏导航
+# 登录逻辑
+# ============================================================
+if "logged_in" not in st.session_state:
+    st.session_state.logged_in = False
+if "role" not in st.session_state:
+    st.session_state.role = None
+
+if not st.session_state.logged_in:
+    st.title("🔐 学生信息管理系统 - 登录")
+    with st.form("login_form"):
+        col1, col2 = st.columns(2)
+        username = col1.text_input("账号")
+        password = col2.text_input("密码", type="password")
+        submitted = st.form_submit_button("登录", type="primary")
+    if submitted:
+        user = USERS.get(username)
+        if user and user["password"] == password:
+            st.session_state.logged_in = True
+            st.session_state.role = user["role"]
+            st.success(f"登录成功！当前角色：{user['role']}")
+            st.rerun()
+        else:
+            st.error("账号或密码错误！")
+    st.caption("演示账号：admin / admin123（管理员） · guest / guest123（访客）")
+    st.stop()
+
+# ============================================================
+# 侧边栏导航（登录后）
 # ============================================================
 st.sidebar.title("📚 学生信息管理系统")
+st.sidebar.caption(f"👤 当前角色：{st.session_state.role}")
+if st.sidebar.button("退出登录"):
+    st.session_state.logged_in = False
+    st.session_state.role = None
+    st.rerun()
+
 menu = st.sidebar.radio(
     "功能导航",
     ["🏠 首页概览", "➕ 录入学生", "🔍 查询学生", "✏️ 修改学生", "🗑️ 删除学生", "📊 统计展示"],
 )
+
+# 权限控制：访客尝试访问管理员功能时拦截
+if st.session_state.role != "管理员" and menu in ADMIN_ONLY_MENU:
+    st.warning(f"⚠️ 当前角色为【{st.session_state.role}】，无权限进行此操作。请使用管理员账号登录。")
+    st.stop()
 
 colleges, majors, classes = load_options()
 
